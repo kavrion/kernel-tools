@@ -171,6 +171,38 @@ fn prepare_image(extra: &[String]) -> Result<PathBuf, String> {
         fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {e}", parent.display()))?;
     }
     fs::copy(&src, &dst).map_err(|e| format!("copy to {}: {e}", dst.display()))?;
+
+    let initrd_src = root
+        .join("repos")
+        .join("kernel-tests")
+        .join("userland")
+        .join("build")
+        .join("initramfs.cpio");
+    if !initrd_src.is_file() {
+        let build_script = root
+            .join("repos")
+            .join("kernel-tests")
+            .join("userland")
+            .join("build.sh");
+        if build_script.is_file() {
+            let _ = Command::new("bash")
+                .arg(&build_script)
+                .current_dir(root.join("repos").join("kernel-tests").join("userland"))
+                .status();
+        }
+    }
+    if initrd_src.is_file() {
+        let initrd_dst = root
+            .join("esp")
+            .join("EFI")
+            .join("BOOT")
+            .join("initramfs.cpio");
+        fs::copy(&initrd_src, &initrd_dst)
+            .map_err(|e| format!("copy initramfs to {}: {e}", initrd_dst.display()))?;
+    } else {
+        eprintln!("image: warning: missing {}", initrd_src.display());
+    }
+
     Ok(dst)
 }
 
