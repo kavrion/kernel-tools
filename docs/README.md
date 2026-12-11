@@ -32,7 +32,7 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 | [`tecnica.md`](tecnica.md) | Diseño y comportamiento | Tabla de comandos, diseño, detección de OVMF, errores, screenshot y próximos pasos | Para entender qué hace un comando por dentro |
 | [`estructura.md`](estructura.md) | Organización física | Árbol, zonas de `src/main.rs`, dónde añadir comandos o tests, artefactos y qué no debe entrar | Antes de modificar `main.rs` |
 | [`../src/main.rs`](../src/main.rs) | Implementación | `main`, dispatch, `print_help`, `workspace_root`, helpers de cargo, imagen, QEMU y PPM | Para depurar o extender el xtask |
-| [`../LICENSE`](../LICENSE) y [`../NOTICE`](../NOTICE) | Licencia y atribución | GPL-3.0-or-later y copyright | Distribución |
+| [`../LICENSE`](../LICENSE) y [`../NOTICE`](../NOTICE) | Licencia y atribución | doble licencia GPL-3.0-or-later/comercial y copyright | Distribución |
 
 ## Mapa por tarea
 

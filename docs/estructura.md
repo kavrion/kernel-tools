@@ -9,9 +9,9 @@ ni código `no_std`.
 
 ```text
 kernel-tools/
-├── Cargo.toml             # Binario xtask; edition 2024, GPL-3.0-or-later
+├── Cargo.toml             # Binario xtask; edition 2024, doble licencia GPL/comercial
 ├── README.md              # Comandos, reglas y uso rápido
-├── LICENSE                # GPL-3.0-or-later
+├── LICENSE                # Doble licencia GPL-3.0-or-later/comercial
 ├── NOTICE                 # Copyright y atribución
 ├── rust-toolchain.toml    # Toolchain 1.100.0 y targets del workspace
 ├── .gitignore             # Ignora target/
