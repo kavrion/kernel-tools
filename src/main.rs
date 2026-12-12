@@ -11,6 +11,8 @@ use std::process::{Command, ExitCode};
 use std::thread;
 use std::time::{Duration, Instant};
 
+mod dist;
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let cmd = args.first().map(String::as_str).unwrap_or("help");
@@ -39,6 +41,13 @@ fn main() -> ExitCode {
             }
         },
         "run" => run_qemu(&args[1..]),
+        "dist" => match dist::run(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        },
         "screenshot" => match run_screenshot(&args[1..]) {
             Ok(message) => {
                 println!("{message}");
@@ -75,7 +84,8 @@ fn print_help() {
            uefi      build kernel-uefi.efi and stage esp/EFI/BOOT/BOOTX64.EFI [--release]\n\
            image     stage the UEFI image in ./esp (no QEMU)\n\
            run       image + QEMU/OVMF boot\n\
-           screenshot image + QEMU + screendump + pixel check"
+           screenshot image + QEMU + screendump + pixel check\n\
+           dist      reproducible source tarball in dist/ [--out DIR] [--release] [--with-kbi]"
     );
 }
 

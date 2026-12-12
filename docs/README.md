@@ -5,22 +5,26 @@ host (`std` únicamente) que compila el kernel y el stub UEFI, prepara la ESP de
 staging, arranca QEMU/OVMF y verifica el framebuffer. No contiene lógica de
 kernel ni código `no_std`.
 
-La implementación vive en un único [`src/main.rs`](../src/main.rs); este índice
+La implementación vive en [`src/main.rs`](../src/main.rs) (dispatch, build e
+imagen/QEMU) y [`src/dist.rs`](../src/dist.rs) (tarball de release); este índice
 explica qué documento abrir, qué hace cada comando y cómo se verifica. El
 detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización física en
 [`estructura.md`](estructura.md).
 
 ## Estado actual
 
-- Un único binario `xtask` declarado en [`../Cargo.toml`](../Cargo.toml), con
-  `src/main.rs` de 439 líneas y sin dependencias externas.
-- Comandos: `help`, `check`, `test`, `clippy`, `build`, `uefi`, `image`, `run`
-  y `screenshot`.
+- Un único binario `xtask` declarado en [`../Cargo.toml`](../Cargo.toml), sin
+  dependencias externas.
+- Comandos: `help`, `check`, `test`, `clippy`, `build`, `uefi`, `image`, `run`,
+  `screenshot` y `dist`.
 - `uefi` compila el PE; `image` lo copia a `esp/EFI/BOOT/BOOTX64.EFI` y añade
   el initramfs si existe. `run` y `screenshot` preparan la imagen antes de
   arrancar.
-- No hay tests de host en el crate. La validación funcional se hace con los
-  smokes de [`kernel-tests`](../../kernel-tests/docs/README.md) y con la
+- `dist` genera `dist/kavrion-kernel-src-<pkgver>.tar.zst` (o `.tar.gz`),
+  `SHA256SUMS` y `README` con el árbol fuente, `vendor/` y `libs/`; `--with-kbi`
+  añade el PE y el initramfs generados por `image`.
+- Hay tests unitarios de host en `src/dist.rs`. La validación funcional se hace
+  con los smokes de [`kernel-tests`](../../kernel-tests/docs/README.md) y con la
   ejecución manual de `cargo xtask`.
 - `cargo xtask help` es la lista de referencia de comandos y argumentos.
 
@@ -28,7 +32,11 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 
 | Documento | Propósito | Contenido y secciones clave | Cuándo abrirlo |
 |---|---|---|---|
-| [`../README.md`](../README.md) | Vista rápida | Comandos, estado, reglas de OVMF y notas de workspace | Primera lectura |
+| [`../README.md`](../README.md) | Índice del repositorio | Enlaces a las páginas de `docs/` | Primera lectura |
+| [`proposito-y-estado.md`](proposito-y-estado.md) | Propósito y estado | Qué es el xtask, tamaño de `src/main.rs` y validación actual | Primera lectura |
+| [`comandos.md`](comandos.md) | Comandos | Lista de comandos y efecto de `uefi`, `image`, `run` y `screenshot` | Para usar el xtask |
+| [`reglas-y-workspace.md`](reglas-y-workspace.md) | Reglas y workspace | Fuente única del build, OVMF, `--all-features` y resolución de la raíz | Antes de cambiar el comportamiento |
+| [`licencia.md`](licencia.md) | Licencia | Doble licencia y archivos | Distribución |
 | [`tecnica.md`](tecnica.md) | Diseño y comportamiento | Tabla de comandos, diseño, detección de OVMF, errores, screenshot y próximos pasos | Para entender qué hace un comando por dentro |
 | [`estructura.md`](estructura.md) | Organización física | Árbol, zonas de `src/main.rs`, dónde añadir comandos o tests, artefactos y qué no debe entrar | Antes de modificar `main.rs` |
 | [`../src/main.rs`](../src/main.rs) | Implementación | `main`, dispatch, `print_help`, `workspace_root`, helpers de cargo, imagen, QEMU y PPM | Para depurar o extender el xtask |
@@ -43,9 +51,10 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 | Preparar la imagen de arranque | `cargo xtask image [--release]` | `prepare_image` | Copia el PE a `esp/EFI/BOOT/BOOTX64.EFI`; construye el userland si falta el initramfs y lo copia a `esp/EFI/BOOT/initramfs.cpio` |
 | Arrancar QEMU de forma interactiva | `cargo xtask run [--release]` | `run_qemu` | Prepara la imagen y arranca QEMU/OVMF con serie en `stdio`, sin ventana |
 | Verificar el framebuffer | `cargo xtask screenshot [--release]` | `run_screenshot`, `check_screenshot` | Prepara la imagen, pide un `screendump` por el monitor Unix y valida cuatro bandas RGB/W en el PPM |
+| Generar el tarball de release | `cargo xtask dist [--out DIR] [--release] [--with-kbi]` | `dist::run`, `dist::populate`, `dist::compress` | `dist/kavrion-kernel-src-<pkgver>.tar.zst` (o `.gz`), `SHA256SUMS` y `README` |
 | Ejecutar checks del workspace | `cargo xtask check`, `cargo xtask test`, `cargo xtask clippy` | `run_cargo` | Propagan el código de salida de `cargo` |
 | Añadir un comando | — | `main` y `print_help` | Ver [`estructura.md`](estructura.md) §3 |
-| Añadir un helper puro o un test | — | `src/main.rs` | Añade `#[cfg(test)] mod tests`; ejecuta `cargo test -p kernel-tools` |
+| Añadir un helper puro o un test | — | `src/main.rs` o el módulo del dominio | Añade `#[cfg(test)] mod tests`; ejecuta `cargo test -p kernel-tools` |
 
 ## Comandos y artefactos
 
@@ -60,6 +69,15 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 | `cargo xtask image [--release]` | Ejecuta `uefi`, copia el PE a la ESP de staging y copia el initramfs si existe | `esp/EFI/BOOT/BOOTX64.EFI`, `esp/EFI/BOOT/initramfs.cpio` |
 | `cargo xtask run [--release]` | Ejecuta `image` y arranca QEMU/OVMF | Consola serie en `stdio`; QEMU `q35`, 2 GiB, 2 CPUs, sin display |
 | `cargo xtask screenshot [--release]` | Ejecuta `image`, arranca QEMU sin display y verifica el PPM | `/tmp/kernel-screenshot.ppm`, log serie y monitor temporales |
+| `cargo xtask dist [--out DIR] [--release] [--with-kbi]` | Empaqueta el árbol fuente y genera checksums con herramientas del sistema | `dist/…tar.zst` (o `.gz`), `dist/SHA256SUMS`, `dist/README`; con `--with-kbi`, `kbi/kernel.efi` e `kbi/initramfs.cpio` dentro del tar |
+
+`dist` incluye `Cargo.toml`, `Cargo.lock`, `.cargo/`, `rust-toolchain.toml`,
+`vendor/`, `libs/`, `scripts/env.sh` y todos los `repos/kernel*`, y excluye
+`target/`, `esp/`, `.git`, logs, paquetes y `repos/kernel-tests/userland/build/`.
+El tar usa entradas ordenadas, mtime fijo (`SOURCE_DATE_EPOCH`, 0 por defecto) y
+owner/group 0; por eso dos ejecuciones producen el mismo SHA-256. `--release`
+ejecuta antes `cargo xtask image --release`; `--with-kbi` exige que
+`esp/EFI/BOOT/` contenga el PE y el initramfs.
 
 `image` busca el initramfs en `repos/kernel-tests/userland/build/initramfs.cpio`.
 Si no existe, intenta ejecutar `repos/kernel-tests/userland/build.sh` y, si el
@@ -69,10 +87,13 @@ para el comando, pero `run` no tendrá userland que cargar.
 ## Flags y entorno
 
 - `--release` selecciona el perfil `release` en `build`, `uefi`, `image`, `run`
-  y `screenshot`. Sin el flag se usa `debug`.
+  y `screenshot`; en `dist` ejecuta antes `image --release`. Sin el flag se usa
+  `debug`.
 - Los argumentos extra de `build`, `uefi`, `image`, `run` y `screenshot` se
   reenvían a `cargo build`, por lo que `--offline` funciona en esos comandos.
-  `check`, `test` y `clippy` no reenvían argumentos.
+  `check`, `test`, `clippy` y `dist` no reenvían argumentos.
+- `dist` usa `zstd` si está disponible y, si no, `gzip`; `--out` es relativo a
+  la raíz del workspace salvo que se pase una ruta absoluta.
 - `uefi` solo compila; el staging en `esp/` lo hace `image`. El texto de
   `help` dice que `uefi` también hace staging, pero el código de `build_uefi`
   no copia archivos.
@@ -91,11 +112,12 @@ para el comando, pero `run` no tendrá userland que cargar.
 
 ## Tests y verificación
 
-No hay `#[cfg(test)]` en `kernel-tools` actualmente. El crate compila con:
+`src/dist.rs` incluye tests unitarios de opciones, `pkgver` y filtros. El crate
+se compila y prueba con:
 
 ```bash
 source scripts/env.sh
-cargo check -p kernel-tools
+cargo test -p kernel-tools
 cargo clippy -p kernel-tools --all-targets -- -D warnings
 ```
 
@@ -108,26 +130,31 @@ cargo xtask uefi --release
 cargo xtask image
 cargo xtask run
 cargo xtask screenshot
+cargo xtask dist
+cd dist && sha256sum -c SHA256SUMS
 ```
 
 Los smokes de arranque, virtio, ext4, overlay y userland viven en
 [`kernel-tests`](../../kernel-tests/docs/README.md); no se ejecutan desde este
-crate. Si añades un helper puro (por ejemplo, un parser de PPM o de flags),
-incluye tests unitarios en `src/main.rs` o en el módulo que lo extraiga.
+crate. Si añades un helper puro, incluye tests unitarios en el módulo que lo
+contenga.
 
 ## Límites y próximos pasos
 
-- **Un solo archivo**: `src/main.rs` tiene 439 líneas, por debajo del límite
-  blando de 600. Si se acerca al límite, divide por dominio
+- **Dos archivos**: `src/main.rs` (449 líneas) y `src/dist.rs` (598), por
+  debajo del límite blando de 600 por archivo. Si un dominio crece, divídelo
   (`image.rs`, `qemu.rs`, `screenshot.rs`, `cargo.rs`) según
   [`estructura.md`](estructura.md) §3.
-- **Sin tests de host**: el crate no prueba sus helpers. La cobertura actual es
-  manual y e2e.
+- **Tests parciales de host**: `dist` tiene tests unitarios; los comandos de
+  build/QEMU se cubren de forma manual y e2e.
 - **Sin imagen de disco**: `image` prepara un árbol `esp/` con FAT simulada por
   QEMU (`fat:rw:esp`), no una imagen GPT/ESP real con partición FAT.
 - **Sin `boot-test` dedicado**: el arranque con timeout y log vive en
   `kernel-tests/qemu/boot-smoke.sh`, no en un subcomando del xtask.
-- **Sin `package`**: no invoca `makepkg` ni [`kernel-packaging`](../../kernel-packaging/docs/README.md).
+- **Sin `package`**: no invoca `makepkg` ni [`kernel-packaging`](../../kernel-packaging/docs/README.md);
+  `dist` solo produce el tarball fuente que consume ese flujo.
+- **`PKGBUILD` sin `source=()`**: el empaquetado sigue construyendo desde el
+  workspace o desde artefactos locales, no desde el tarball descargado.
 - **OVMF fijo**: no hay override por variable de entorno dentro del xtask.
 - Próximos pasos razonables: imagen GPT/ESP real, comando `boot-test` con
   timeout, comando `package` y matriz de CI (el boceto vive en
@@ -147,7 +174,7 @@ incluye tests unitarios en `src/main.rs` o en el módulo que lo extraiga.
 
 ## Cómo mantener este índice
 
-1. Al añadir o cambiar un comando, actualiza `print_help`, el README raíz y
+1. Al añadir o cambiar un comando, actualiza `print_help`, `comandos.md` y
    este documento; si genera artefactos, añádelos a la tabla.
 2. Al cambiar la detección de OVMF o los argumentos de QEMU, actualiza
    `tecnica.md` y la sección de flags.

@@ -1,8 +1,8 @@
 # kernel-tools — documentación técnica
 
-**Versión:** 0.2 · **Estado:** implementado; sin tests de host en el crate
+**Versión:** 0.3 · **Estado:** implementado; tests unitarios de host en `src/dist.rs`
 
-Documentación relacionada: [`README.md`](../README.md) (comandos y uso),
+Documentación relacionada: [`comandos.md`](comandos.md) (comandos) y [`reglas-y-workspace.md`](reglas-y-workspace.md) (reglas y workspace),
 [`estructura.md`](estructura.md) (árbol y límites) y
 [`README.md` de docs](README.md) (índice).
 
@@ -23,6 +23,7 @@ arrancar en QEMU/OVMF. Es el equivalente a `cargo xtask` de otros proyectos.
 | `image` | compila el stub, lo copia a `esp/EFI/BOOT/BOOTX64.EFI`, construye el userland si falta y copia `initramfs.cpio` |
 | `run` | `image` + QEMU/OVMF con serie a `stdio` |
 | `screenshot` | `image` + QEMU + `screendump` + verificación de píxeles |
+| `dist` | tarball fuente reproducible, `SHA256SUMS` y `README` en `dist/` |
 
 ## 3. Diseño
 
@@ -38,8 +39,14 @@ arrancar en QEMU/OVMF. Es el equivalente a `cargo xtask` de otros proyectos.
 - `esp/` es un artefacto local en la raíz del workspace (ignorado por git).
 - `screenshot` espera `kernel: framebuffer `, pide `screendump` por el monitor
   Unix y valida un PPM P6 con cuatro bandas y tolerancia 8.
-- No hay tests de host en `src/main.rs`; los helpers puros que se añadan deben
-  incluir `#[cfg(test)] mod tests`. Los e2e viven en `kernel-tests`.
+- `dist` vive en `src/dist.rs`: copia a un staging temporal solo las rutas
+  seleccionadas, omite artefactos y usa `tar`, `zstd`/`gzip` y `sha256sum` del
+  sistema. El tar se genera con `--sort=name`, `--mtime=@SOURCE_DATE_EPOCH`
+  (0 por defecto), `--owner=0 --group=0 --numeric-owner`; `--release` ejecuta
+  `image --release` y `--with-kbi` añade el PE y el initramfs de `esp/`.
+- `src/main.rs` conserva el dispatch y los comandos de build/QEMU; `dist.rs`
+  tiene tests unitarios de parsing, versión y filtros. Los e2e viven en
+  `kernel-tests`.
 
 ## 4. Próximos pasos
 
@@ -48,5 +55,7 @@ arrancar en QEMU/OVMF. Es el equivalente a `cargo xtask` de otros proyectos.
 2. `boot-test`: comando dedicado con timeout y log; hoy el smoke equivalente
    vive en `kernel-tests/qemu/boot-smoke.sh`.
 3. `screenshot`: ya implementado (screendump + PPM + bandas RGB/W).
-4. `package`: invocar `makepkg` en `kernel-packaging`.
-5. CI: matriz QEMU/OVMF; el boceto actual está en `kernel-tests/ci/`.
+4. `dist`: ya implementado; el `PKGBUILD` todavía se construye desde el
+   workspace o desde artefactos locales, no desde `source=()` del tarball.
+5. `package`: invocar `makepkg` en `kernel-packaging`.
+6. CI: matriz QEMU/OVMF; el boceto actual está en `kernel-tests/ci/`.

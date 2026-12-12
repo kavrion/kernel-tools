@@ -10,7 +10,7 @@ ni código `no_std`.
 ```text
 kernel-tools/
 ├── Cargo.toml             # Binario xtask; edition 2024, doble licencia GPL/comercial
-├── README.md              # Comandos, reglas y uso rápido
+├── README.md              # índice del repo y enlaces a docs/
 ├── LICENSE                # Doble licencia GPL-3.0-or-later/comercial
 ├── NOTICE                 # Copyright y atribución
 ├── rust-toolchain.toml    # Toolchain 1.100.0 y targets del workspace
@@ -20,11 +20,13 @@ kernel-tools/
 │   ├── tecnica.md         # Diseño, comandos, OVMF y errores
 │   └── estructura.md      # Este documento
 └── src/
-    └── main.rs            # Dispatch de comandos, helpers y ejecución
+    ├── main.rs            # Dispatch, build, imagen, QEMU y screenshot
+    └── dist.rs            # Tarball reproducible, SHA256SUMS y README
 ```
 
-No hay carpeta `src/bin/` ni tests: el binario se declara en `Cargo.toml` como
-`[[bin]] name = "xtask"` con `path = "src/main.rs"`.
+No hay carpeta `src/bin/`; el binario se declara en `Cargo.toml` como
+`[[bin]] name = "xtask"` con `path = "src/main.rs"`. Los tests unitarios de
+`dist` viven en `src/dist.rs`.
 
 ## 2. Responsabilidad de `src/main.rs`
 
@@ -41,10 +43,14 @@ No hay carpeta `src/bin/` ni tests: el binario se declara en `Cargo.toml` como
 | `run_qemu` | Prepara la imagen, copia las VARS a `/tmp/kernel-ovmf-vars.fd` y arranca QEMU con serie a `stdio`. |
 | `run_screenshot` | Prepara la imagen, arranca QEMU con monitor Unix, espera el framebuffer, pide `screendump`, verifica el PPM y limpia el proceso. |
 | `wait_for_serial`, `wait_for_file`, `connect_monitor` | Esperas acotadas con timeout para el arranque y el monitor. |
-| `check_screenshot`, `close` | Validan el PPM P6 y las cuatro bandas RGB/W con tolerancia 8 por canal. |
+| `check_screenshot`, `close` | Validan el PPM P6 y las cuatro bandas RGB/W con tolerancia 8. |
+| `dist::run` | Orquesta `dist`: opciones, versión de `PKGBUILD`, staging, tar, compresión, `SHA256SUMS` y `README`. |
+| `dist::populate`, `copy_tree`, `should_skip` | Copian solo las rutas fuente y filtran `.git`, `target`, `esp`, logs y artefactos. |
+| `dist::compress`, `sha256sum`, `pkgver` | Generan el archivo determinista y validan `pkgver`; tests unitarios en el módulo. |
 
-`src/main.rs` tiene 439 líneas, por debajo del límite blando de 600. Si se
-acerca al límite, divide antes de añadir más responsabilidades.
+`src/main.rs` tiene 449 líneas y `src/dist.rs` 598, por debajo del
+límite blando de 600 por archivo. Si un dominio crece, divídelo antes de añadir
+más responsabilidades.
 
 ## 3. Dónde añadir código nuevo
 
@@ -91,14 +97,14 @@ Cuando el archivo supere el límite blando:
 
 ## 4. Dónde van los tests
 
-- **Tests de host**: actualmente no hay `#[cfg(test)]` en el crate. Al añadir
-  helpers puros, incluye tests unitarios en el mismo archivo/módulo y ejecuta
-  `cargo test -p kernel-tools`.
+- **Tests de host**: `src/dist.rs` incluye `#[cfg(test)] mod tests` para
+  opciones, `pkgver` y filtros. Ejecuta `cargo test -p kernel-tools`. Al añadir
+  helpers puros, sigue el mismo patrón en el archivo/módulo correspondiente.
 - **Tests de integración/e2e**: en `kernel-tests` (`qemu/`), que ejerce la
   imagen y los smokes generados por `xtask`.
 - **Prueba manual de comandos**: `cargo xtask help`, `cargo xtask check`,
-  `cargo xtask test`, `cargo xtask uefi --release`, `cargo xtask image` y
-  `cargo xtask run`.
+  `cargo xtask test`, `cargo xtask uefi --release`, `cargo xtask image`,
+  `cargo xtask run` y `cargo xtask dist`.
 - No añadas un test que dependa de QEMU/OVMF en este crate: esas pruebas
   pertenecen a `kernel-tests`.
 
@@ -123,6 +129,7 @@ Cuando el archivo supere el límite blando:
 | `target/` | `cargo` | Ignorado por `.gitignore`. |
 | `target/x86_64-unknown-uefi/<perfil>/kernel-uefi.efi` | `cargo xtask uefi` | Artefacto de build. |
 | `esp/EFI/BOOT/BOOTX64.EFI` y `esp/EFI/BOOT/initramfs.cpio` | `cargo xtask image` | En la raíz del workspace; no se versiona en este repo. |
+| `dist/kavrion-kernel-src-<pkgver>.tar.{zst,gz}`, `dist/SHA256SUMS`, `dist/README` | `cargo xtask dist` | Artefacto de release; no se versiona. |
 | `/tmp/kernel-ovmf-vars.fd` | `run`/`screenshot` | Copia temporal de las variables OVMF. |
 | `/tmp/kernel-screenshot.ppm`, `/tmp/kernel-screenshot-serial.log`, `/tmp/kernel-screenshot-monitor.sock` | `screenshot` | Temporales del sistema. |
 
