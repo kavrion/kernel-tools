@@ -21,3 +21,10 @@ manual.
 Portal de documentación: [`docs/README.md`](docs/README.md) (índice y estado).
 
 Licencia: doble GPL-3.0-or-later o comercial Kavrion - X - Xscriptor; ver [`LICENSE`](LICENSE), [`LICENSE-GPL-3.0`](LICENSE-GPL-3.0) y [`COMMERCIAL.md`](COMMERCIAL.md).
+
+## `kma-sign`
+
+`cargo xtask kma-sign <module.kmod> [--seed-hex HEX]` calcula el digest canónico
+de KMA (SHA-512 con `.kma.signature` a cero), firma con Ed25519 y escribe la
+firma y el `key_id` (`SHA-512(pubkey)[..16]`) en la sección. La semilla por
+defecto es la clave de desarrollo de los fixtures, no una clave de producción.

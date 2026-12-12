@@ -48,6 +48,13 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        "kma-sign" => match sign_kma_module(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("kma-sign: {e}");
+                ExitCode::FAILURE
+            }
+        },
         "screenshot" => match run_screenshot(&args[1..]) {
             Ok(message) => {
                 println!("{message}");
@@ -68,6 +75,76 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn sign_kma_module(args: &[String]) -> Result<(), String> {
+    let path = args
+        .first()
+        .ok_or("usage: kma-sign <module.kmod> [--seed-hex HEX]")?;
+    if path.starts_with("--") {
+        return Err("usage: kma-sign <module.kmod> [--seed-hex HEX]".to_string());
+    }
+    let mut seed = [0x4bu8; 32];
+    if let Some(index) = args.iter().position(|arg| arg == "--seed-hex") {
+        let text = args
+            .get(index + 1)
+            .ok_or("--seed-hex needs a 64-character value")?;
+        if text.len() != 64 {
+            return Err("--seed-hex needs exactly 64 hex characters".to_string());
+        }
+        let bytes = text.as_bytes();
+        for byte_index in 0..32 {
+            seed[byte_index] =
+                (hex_nibble(bytes[byte_index * 2])? << 4) | hex_nibble(bytes[byte_index * 2 + 1])?;
+        }
+    }
+    let mut data = fs::read(path).map_err(|e| format!("read {path}: {e}"))?;
+    let limits = kma::Limits::default();
+    let elf = kma::Elf::parse(&data, &limits).map_err(|e| format!("parse: {e}"))?;
+    let section = elf
+        .section(kma::KMA_SIGNATURE_SECTION)
+        .ok_or("module has no .kma.signature section")?;
+    let (start, end) = section
+        .file_range()
+        .ok_or("signature section has no file data")?;
+    let start = usize::try_from(start).map_err(|_| "signature offset overflow")?;
+    let end = usize::try_from(end).map_err(|_| "signature offset overflow")?;
+    if end - start != kma::KMA_SIGNATURE_LEN || end > data.len() {
+        return Err(format!(
+            "signature section must be {} bytes",
+            kma::KMA_SIGNATURE_LEN
+        ));
+    }
+    let digest = kma::canonical_digest(&data).map_err(|e| format!("digest: {e}"))?;
+    let public = kma::crypto::ed25519::public_key_from_seed(&seed);
+    let signature = kma::crypto::ed25519::sign(&seed, &digest);
+    let key_hash = kma::crypto::sha512::sha512(&public);
+    let key_id = &key_hash[..kma::KMA_KEY_ID_LEN];
+    data[start..start + kma::KMA_SIGNATURE_BYTES].copy_from_slice(&signature);
+    data[start + kma::KMA_SIGNATURE_BYTES..end].copy_from_slice(key_id);
+    fs::write(path, &data).map_err(|e| format!("write {path}: {e}"))?;
+    println!("kma-sign: signed {path}");
+    println!("public = {}", hex(&public));
+    println!("key_id = {}", hex(key_id));
+    Ok(())
+}
+
+fn hex_nibble(byte: u8) -> Result<u8, String> {
+    match byte {
+        b'0'..=b'9' => Ok(byte - b'0'),
+        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        b'A'..=b'F' => Ok(byte - b'A' + 10),
+        _ => Err(format!("invalid hex byte {byte:#04x}")),
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(char::from_digit(u32::from(byte >> 4), 16).unwrap());
+        out.push(char::from_digit(u32::from(byte & 0x0f), 16).unwrap());
+    }
+    out
 }
 
 fn print_help() {
