@@ -1,54 +1,23 @@
 # kernel-tools
 
-`xtask` del workspace: orquesta build, test, clippy, stub UEFI, imagen y QEMU.
-Sin dependencias externas (solo `std`). Es un binario de host, no un crate
-`no_std` ni parte del kernel.
+`xtask` del workspace: orquesta build, test, clippy, stub UEFI, imagen, QEMU y
+el tarball de release. Sin dependencias externas (solo `std`); es un binario de
+host, no un crate `no_std`.
 
-Documentación: [`docs/README.md`](docs/README.md) (índice y estado),
-[`docs/tecnica.md`](docs/tecnica.md) (diseño y comandos) y
-[`docs/estructura.md`](docs/estructura.md) (árbol, límites y dónde añadir
-comandos).
+Estado: `src/main.rs` (dispatch y comandos de build/QEMU) más `src/dist.rs`
+(archivo reproducible); diez comandos y tests unitarios de host. Se valida con
+los smokes de `kernel-tests`, `cargo test -p kernel-tools` y la ejecución
+manual.
 
-## Comandos
+| Documento | Contenido |
+|---|---|
+| [`docs/proposito-y-estado.md`](docs/proposito-y-estado.md) | Propósito, estado y límite de tamaño. |
+| [`docs/comandos.md`](docs/comandos.md) | Lista de comandos y qué hace cada uno. |
+| [`docs/reglas-y-workspace.md`](docs/reglas-y-workspace.md) | Reglas de operación, detección de OVMF y nota de workspace. |
+| [`docs/licencia.md`](docs/licencia.md) | Licencia doble y archivos de licencia. |
+| [`docs/tecnica.md`](docs/tecnica.md) | Diseño, tabla de comandos, detección de OVMF y próximos pasos. |
+| [`docs/estructura.md`](docs/estructura.md) | Árbol, zonas de `src/main.rs` y dónde añadir comandos. |
 
-```bash
-source scripts/env.sh
-cargo xtask check
-cargo xtask test
-cargo xtask clippy
-cargo xtask build [--release]
-cargo xtask uefi  [--release]
-cargo xtask image [--release]
-cargo xtask run   [--release]
-cargo xtask screenshot [--release]
-```
+Portal de documentación: [`docs/README.md`](docs/README.md) (índice y estado).
 
-`uefi` compila `kernel-uefi.efi`; `image` lo copia a
-`esp/EFI/BOOT/BOOTX64.EFI`, construye el userland si falta y copia
-`initramfs.cpio`; `run` arranca QEMU/OVMF; `screenshot` verifica píxeles.
-
-## Estado
-
-- Un único `src/main.rs` con el dispatch y todos los comandos; 439 líneas, por
-  debajo del límite blando de 600.
-- Sin tests de host en el crate actualmente. La validación funcional se hace
-  con los smokes de `kernel-tests` y con la ejecución manual de `cargo xtask`.
-- `cargo xtask help` es la lista de referencia de comandos.
-
-## Reglas
-
-- Es la única fuente de verdad del build local.
-- No implementa lógica de kernel; solo invoca `cargo`/QEMU.
-- Detecta OVMF en `/usr/share/edk2/x64/` y `/usr/share/OVMF/` (`.4m.fd` primero
-  cuando existe) y copia las VARS a `/tmp/kernel-ovmf-vars.fd`.
-- No usa `--all-features`: el stub UEFI se compila con su target y feature.
-
-## License
-
-Doble licencia: GPL-3.0-or-later o comercial Kavrion - X - Xscriptor. Copyright (C) 2026 Kavrion - X - Xscriptor <x@xscriptor.com>. See `LICENSE`, `LICENSE-GPL-3.0` and `COMMERCIAL.md`.
-
-## Workspace
-
-This repository is a member of the Kavrion kernel workspace. The binary resolves
-the workspace root from its own location and runs `cargo`/QEMU there; check out
-the full workspace to use `cargo xtask`.
+Licencia: doble GPL-3.0-or-later o comercial Kavrion - X - Xscriptor; ver [`LICENSE`](LICENSE), [`LICENSE-GPL-3.0`](LICENSE-GPL-3.0) y [`COMMERCIAL.md`](COMMERCIAL.md).
