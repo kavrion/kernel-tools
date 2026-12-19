@@ -241,8 +241,17 @@ fn prepare_image(extra: &[String]) -> Result<PathBuf, String> {
     }
 
     let profile = if release { "release" } else { "debug" };
-    let src = root
-        .join("target")
+    let target_root = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .map(|path| {
+            if path.is_absolute() {
+                path
+            } else {
+                root.join(path)
+            }
+        })
+        .unwrap_or_else(|| root.join("target"));
+    let src = target_root
         .join("x86_64-unknown-uefi")
         .join(profile)
         .join("kernel-uefi.efi");
