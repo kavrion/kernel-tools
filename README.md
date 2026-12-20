@@ -5,7 +5,7 @@ el tarball de release. Sin dependencias externas (solo `std`); es un binario de
 host, no un crate `no_std`.
 
 Estado: `src/main.rs` (dispatch y comandos de build/QEMU) más `src/dist.rs`
-(archivo reproducible); diez comandos y tests unitarios de host. Se valida con
+(archivo reproducible); once comandos y tests unitarios de host. Se valida con
 los smokes de `kernel-tests`, `cargo test -p kernel-tools` y la ejecución
 manual.
 

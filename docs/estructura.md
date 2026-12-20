@@ -17,6 +17,10 @@ kernel-tools/
 ├── .gitignore             # Ignora target/
 ├── docs/
 │   ├── README.md          # Índice y punto de entrada
+│   ├── proposito-y-estado.md # Propósito, estado y límite de tamaño
+│   ├── comandos.md        # Lista de comandos y argumentos
+│   ├── reglas-y-workspace.md # Reglas de operación y detección de OVMF
+│   ├── licencia.md        # Licencia doble y archivos
 │   ├── tecnica.md         # Diseño, comandos, OVMF y errores
 │   └── estructura.md      # Este documento
 └── src/
@@ -38,6 +42,7 @@ No hay carpeta `src/bin/`; el binario se declara en `Cargo.toml` como
 | `run_cargo` / `cargo_status` | Ejecutan `cargo` en la raíz del workspace y propagan el resultado. |
 | `build_kernel` | `cargo build -p kernel --target x86_64-unknown-none [--release]`. |
 | `build_uefi` | `cargo build -p kernel --target x86_64-unknown-uefi --features uefi --bin kernel-uefi [--release]`. |
+| `sign_kma_module` | Valida y firma `.kma.signature` de un `.kmod` con `kma::canonical_digest`/Ed25519 y `--seed-hex` opcional. |
 | `prepare_image` | Compila el stub UEFI, lo copia a `esp/EFI/BOOT/BOOTX64.EFI`, ejecuta `userland/build.sh` si falta el initramfs y copia `initramfs.cpio` a `esp/`. |
 | `find_ovmf` | Busca OVMF en las rutas habituales (`.4m.fd` primero) y devuelve `(CODE, VARS)`. |
 | `run_qemu` | Prepara la imagen, copia las VARS a `/tmp/kernel-ovmf-vars.fd` y arranca QEMU con serie a `stdio`. |
@@ -48,7 +53,7 @@ No hay carpeta `src/bin/`; el binario se declara en `Cargo.toml` como
 | `dist::populate`, `copy_tree`, `should_skip` | Copian solo las rutas fuente y filtran `.git`, `target`, `esp`, logs y artefactos. |
 | `dist::compress`, `sha256sum`, `pkgver` | Generan el archivo determinista y validan `pkgver`; tests unitarios en el módulo. |
 
-`src/main.rs` tiene 449 líneas y `src/dist.rs` 598, por debajo del
+`src/main.rs` tiene 535 líneas y `src/dist.rs` 598, por debajo del
 límite blando de 600 por archivo. Si un dominio crece, divídelo antes de añadir
 más responsabilidades.
 
@@ -104,7 +109,7 @@ Cuando el archivo supere el límite blando:
   imagen y los smokes generados por `xtask`.
 - **Prueba manual de comandos**: `cargo xtask help`, `cargo xtask check`,
   `cargo xtask test`, `cargo xtask uefi --release`, `cargo xtask image`,
-  `cargo xtask run` y `cargo xtask dist`.
+  `cargo xtask run`, `cargo xtask dist` y `cargo xtask kma-sign <module.kmod>`.
 - No añadas un test que dependa de QEMU/OVMF en este crate: esas pruebas
   pertenecen a `kernel-tests`.
 

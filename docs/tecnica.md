@@ -24,6 +24,7 @@ arrancar en QEMU/OVMF. Es el equivalente a `cargo xtask` de otros proyectos.
 | `run` | `image` + QEMU/OVMF con serie a `stdio` |
 | `screenshot` | `image` + QEMU + `screendump` + verificación de píxeles |
 | `dist` | tarball fuente reproducible, `SHA256SUMS` y `README` en `dist/` |
+| `kma-sign` | firma Ed25519 de `.kma.signature` en un `.kmod` (`--seed-hex HEX` opcional) |
 
 ## 3. Diseño
 
@@ -44,9 +45,9 @@ arrancar en QEMU/OVMF. Es el equivalente a `cargo xtask` de otros proyectos.
   sistema. El tar se genera con `--sort=name`, `--mtime=@SOURCE_DATE_EPOCH`
   (0 por defecto), `--owner=0 --group=0 --numeric-owner`; `--release` ejecuta
   `image --release` y `--with-kbi` añade el PE y el initramfs de `esp/`.
-- `src/main.rs` conserva el dispatch y los comandos de build/QEMU; `dist.rs`
-  tiene tests unitarios de parsing, versión y filtros. Los e2e viven en
-  `kernel-tests`.
+- `src/main.rs` conserva el dispatch y los comandos de build/QEMU, además de
+  `sign_kma_module` (`kma-sign`); `dist.rs` tiene tests unitarios de parsing,
+  versión y filtros. Los e2e viven en `kernel-tests`.
 
 ## 4. Próximos pasos
 
