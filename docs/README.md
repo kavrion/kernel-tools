@@ -16,13 +16,19 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 - Un único binario `xtask` declarado en [`../Cargo.toml`](../Cargo.toml), sin
   dependencias externas.
 - Comandos: `help`, `check`, `test`, `clippy`, `build`, `uefi`, `image`, `run`,
-  `screenshot` y `dist`.
+  `screenshot`, `dist` y `kma-sign` (once comandos).
 - `uefi` compila el PE; `image` lo copia a `esp/EFI/BOOT/BOOTX64.EFI` y añade
   el initramfs si existe. `run` y `screenshot` preparan la imagen antes de
   arrancar.
 - `dist` genera `dist/kavrion-kernel-src-<pkgver>.tar.zst` (o `.tar.gz`),
   `SHA256SUMS` y `README` con el árbol fuente, `vendor/` y `libs/`; `--with-kbi`
   añade el PE y el initramfs generados por `image`.
+- `kma-sign <module.kmod> [--seed-hex HEX]` valida el `.kmod` con `kma`, calcula
+  el digest canónico con `.kma.signature` a cero, firma con Ed25519 y escribe
+  firma (64 B) y `key_id` (`SHA-512(pubkey)[..16]`) en la sección; exige una
+  sección `.kma.signature` de 80 B y acepta una semilla hexadecimal de 64
+  caracteres (la semilla por defecto es la clave de desarrollo de los
+  fixtures).
 - Hay tests unitarios de host en `src/dist.rs`. La validación funcional se hace
   con los smokes de [`kernel-tests`](../../kernel-tests/docs/README.md) y con la
   ejecución manual de `cargo xtask`.
@@ -34,7 +40,7 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 |---|---|---|---|
 | [`../README.md`](../README.md) | Índice del repositorio | Enlaces a las páginas de `docs/` | Primera lectura |
 | [`proposito-y-estado.md`](proposito-y-estado.md) | Propósito y estado | Qué es el xtask, tamaño de `src/main.rs` y validación actual | Primera lectura |
-| [`comandos.md`](comandos.md) | Comandos | Lista de comandos y efecto de `uefi`, `image`, `run` y `screenshot` | Para usar el xtask |
+| [`comandos.md`](comandos.md) | Comandos | Lista de comandos y efecto de `uefi`, `image`, `run`, `screenshot` y `kma-sign` | Para usar el xtask |
 | [`reglas-y-workspace.md`](reglas-y-workspace.md) | Reglas y workspace | Fuente única del build, OVMF, `--all-features` y resolución de la raíz | Antes de cambiar el comportamiento |
 | [`licencia.md`](licencia.md) | Licencia | Doble licencia y archivos | Distribución |
 | [`tecnica.md`](tecnica.md) | Diseño y comportamiento | Tabla de comandos, diseño, detección de OVMF, errores, screenshot y próximos pasos | Para entender qué hace un comando por dentro |
@@ -52,6 +58,7 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 | Arrancar QEMU de forma interactiva | `cargo xtask run [--release]` | `run_qemu` | Prepara la imagen y arranca QEMU/OVMF con serie en `stdio`, sin ventana |
 | Verificar el framebuffer | `cargo xtask screenshot [--release]` | `run_screenshot`, `check_screenshot` | Prepara la imagen, pide un `screendump` por el monitor Unix y valida cuatro bandas RGB/W en el PPM |
 | Generar el tarball de release | `cargo xtask dist [--out DIR] [--release] [--with-kbi]` | `dist::run`, `dist::populate`, `dist::compress` | `dist/kavrion-kernel-src-<pkgver>.tar.zst` (o `.gz`), `SHA256SUMS` y `README` |
+| Firmar un módulo KMA | `cargo xtask kma-sign <module.kmod> [--seed-hex HEX]` | `sign_kma_module` en `src/main.rs` | Actualiza `.kma.signature` (firma Ed25519 + `key_id`) e imprime `public`/`key_id`; validar con `cargo test -p kma --test fixture --offline` |
 | Ejecutar checks del workspace | `cargo xtask check`, `cargo xtask test`, `cargo xtask clippy` | `run_cargo` | Propagan el código de salida de `cargo` |
 | Añadir un comando | — | `main` y `print_help` | Ver [`estructura.md`](estructura.md) §3 |
 | Añadir un helper puro o un test | — | `src/main.rs` o el módulo del dominio | Añade `#[cfg(test)] mod tests`; ejecuta `cargo test -p kernel-tools` |
@@ -70,6 +77,7 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 | `cargo xtask run [--release]` | Ejecuta `image` y arranca QEMU/OVMF | Consola serie en `stdio`; QEMU `q35`, 2 GiB, 2 CPUs, sin display |
 | `cargo xtask screenshot [--release]` | Ejecuta `image`, arranca QEMU sin display y verifica el PPM | `/tmp/kernel-screenshot.ppm`, log serie y monitor temporales |
 | `cargo xtask dist [--out DIR] [--release] [--with-kbi]` | Empaqueta el árbol fuente y genera checksums con herramientas del sistema | `dist/…tar.zst` (o `.gz`), `dist/SHA256SUMS`, `dist/README`; con `--with-kbi`, `kbi/kernel.efi` e `kbi/initramfs.cpio` dentro del tar |
+| `cargo xtask kma-sign <module.kmod> [--seed-hex HEX]` | Valida y firma `.kma.signature` de un `.kmod` con Ed25519 usando `kma::canonical_digest` | Modifica el `.kmod` en sitio; imprime `public` y `key_id`; semilla por defecto de desarrollo (no producción) |
 
 `dist` incluye `Cargo.toml`, `Cargo.lock`, `.cargo/`, `rust-toolchain.toml`,
 `vendor/`, `libs/`, `scripts/env.sh` y todos los `repos/kernel*`, y excluye
@@ -89,6 +97,9 @@ para el comando, pero `run` no tendrá userland que cargar.
 - `--release` selecciona el perfil `release` en `build`, `uefi`, `image`, `run`
   y `screenshot`; en `dist` ejecuta antes `image --release`. Sin el flag se usa
   `debug`.
+- `kma-sign` recibe la ruta del `.kmod` como primer argumento y
+  `--seed-hex HEX` (64 caracteres hexadecimales = 32 bytes) opcional; sin
+  semilla usa la clave de desarrollo de los fixtures.
 - Los argumentos extra de `build`, `uefi`, `image`, `run` y `screenshot` se
   reenvían a `cargo build`, por lo que `--offline` funciona en esos comandos.
   `check`, `test`, `clippy` y `dist` no reenvían argumentos.
@@ -131,6 +142,7 @@ cargo xtask image
 cargo xtask run
 cargo xtask screenshot
 cargo xtask dist
+cargo xtask kma-sign <module.kmod>
 cd dist && sha256sum -c SHA256SUMS
 ```
 
@@ -141,7 +153,7 @@ contenga.
 
 ## Límites y próximos pasos
 
-- **Dos archivos**: `src/main.rs` (449 líneas) y `src/dist.rs` (598), por
+- **Dos archivos**: `src/main.rs` (535 líneas) y `src/dist.rs` (598), por
   debajo del límite blando de 600 por archivo. Si un dominio crece, divídelo
   (`image.rs`, `qemu.rs`, `screenshot.rs`, `cargo.rs`) según
   [`estructura.md`](estructura.md) §3.
