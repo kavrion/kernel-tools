@@ -368,7 +368,7 @@ fn run_screenshot(extra: &[String]) -> Result<String, String> {
         .map_err(|e| format!("spawn qemu: {e}"))?;
 
     let result = (|| -> Result<String, String> {
-        wait_for_serial(&serial, "kernel: framebuffer ", Duration::from_secs(30))?;
+        wait_for_serial(&serial, "kernel: fbcon ok", Duration::from_secs(30))?;
         thread::sleep(Duration::from_millis(250));
         let mut stream = connect_monitor(&monitor, Duration::from_secs(5))?;
         thread::sleep(Duration::from_millis(100));
@@ -459,24 +459,23 @@ fn check_screenshot(path: &Path) -> Result<(), String> {
         return Err("invalid PPM layout".into());
     }
 
-    let expected = [(255u8, 0u8, 0u8), (0, 255, 0), (0, 0, 255), (255, 255, 255)];
-    for (band, (red, green, blue)) in expected.iter().enumerate() {
-        let x = width * (2 * band + 1) / 8;
-        let y = height / 2;
-        let index = (y * width + x) * 3;
-        let pixel = &pixels[index..index + 3];
-        if !close(pixel[0], *red) || !close(pixel[1], *green) || !close(pixel[2], *blue) {
+    let mut text_pixels = 0usize;
+    for &[red, green, blue] in pixels.as_chunks::<3>().0 {
+        if red != green || green != blue {
             return Err(format!(
-                "unexpected pixel at band {band}: ({}, {}, {})",
-                pixel[0], pixel[1], pixel[2]
+                "unexpected colored pixel ({red}, {green}, {blue}); console must be monochrome"
             ));
         }
+        if red > 0x40 {
+            text_pixels += 1;
+        }
+    }
+    if text_pixels < 64 {
+        return Err(format!(
+            "console rendered too few foreground pixels: {text_pixels}"
+        ));
     }
     Ok(())
-}
-
-fn close(left: u8, right: u8) -> bool {
-    left.abs_diff(right) <= 8
 }
 
 fn run_qemu(extra: &[String]) -> ExitCode {

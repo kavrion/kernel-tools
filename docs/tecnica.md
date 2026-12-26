@@ -39,7 +39,7 @@ arrancar en QEMU/OVMF. Es el equivalente a `cargo xtask` de otros proyectos.
   no tocar el firmware del sistema.
 - `esp/` es un artefacto local en la raíz del workspace (ignorado por git).
 - `screenshot` espera `kernel: framebuffer `, pide `screendump` por el monitor
-  Unix y valida un PPM P6 con cuatro bandas y tolerancia 8.
+  Unix y valida un PPM P6 monocromo con texto y sin bandas de color.
 - `dist` vive en `src/dist.rs`: copia a un staging temporal solo las rutas
   seleccionadas, omite artefactos y usa `tar`, `zstd`/`gzip` y `sha256sum` del
   sistema. El tar se genera con `--sort=name`, `--mtime=@SOURCE_DATE_EPOCH`
@@ -55,7 +55,7 @@ arrancar en QEMU/OVMF. Es el equivalente a `cargo xtask` de otros proyectos.
    solo se prepara el árbol `esp/`.
 2. `boot-test`: comando dedicado con timeout y log; hoy el smoke equivalente
    vive en `kernel-tests/qemu/boot-smoke.sh`.
-3. `screenshot`: ya implementado (screendump + PPM + bandas RGB/W).
+3. `screenshot`: ya implementado (screendump + PPM monocromo con texto).
 4. `dist`: ya implementado; el `PKGBUILD` todavía se construye desde el
    workspace o desde artefactos locales, no desde `source=()` del tarball.
 5. `package`: invocar `makepkg` en `kernel-packaging`.
