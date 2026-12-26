@@ -48,7 +48,7 @@ No hay carpeta `src/bin/`; el binario se declara en `Cargo.toml` como
 | `run_qemu` | Prepara la imagen, copia las VARS a `/tmp/kernel-ovmf-vars.fd` y arranca QEMU con serie a `stdio`. |
 | `run_screenshot` | Prepara la imagen, arranca QEMU con monitor Unix, espera el framebuffer, pide `screendump`, verifica el PPM y limpia el proceso. |
 | `wait_for_serial`, `wait_for_file`, `connect_monitor` | Esperas acotadas con timeout para el arranque y el monitor. |
-| `check_screenshot`, `close` | Validan el PPM P6 y las cuatro bandas RGB/W con tolerancia 8. |
+| `check_screenshot` | Valida el PPM P6: consola monocroma, sin píxeles de color y con píxeles de texto. |
 | `dist::run` | Orquesta `dist`: opciones, versión de `PKGBUILD`, staging, tar, compresión, `SHA256SUMS` y `README`. |
 | `dist::populate`, `copy_tree`, `should_skip` | Copian solo las rutas fuente y filtran `.git`, `target`, `esp`, logs y artefactos. |
 | `dist::compress`, `sha256sum`, `pkgver` | Generan el archivo determinista y validan `pkgver`; tests unitarios en el módulo. |

@@ -56,7 +56,7 @@ detalle de diseño está en [`tecnica.md`](tecnica.md) y la organización físic
 | Compilar el stub UEFI | `cargo xtask uefi [--release]` | `build_uefi` | `target/x86_64-unknown-uefi/<perfil>/kernel-uefi.efi`; no copia nada a `esp/` |
 | Preparar la imagen de arranque | `cargo xtask image [--release]` | `prepare_image` | Copia el PE a `esp/EFI/BOOT/BOOTX64.EFI`; construye el userland si falta el initramfs y lo copia a `esp/EFI/BOOT/initramfs.cpio` |
 | Arrancar QEMU de forma interactiva | `cargo xtask run [--release]` | `run_qemu` | Prepara la imagen y arranca QEMU/OVMF con serie en `stdio`, sin ventana |
-| Verificar el framebuffer | `cargo xtask screenshot [--release]` | `run_screenshot`, `check_screenshot` | Prepara la imagen, pide un `screendump` por el monitor Unix y valida cuatro bandas RGB/W en el PPM |
+| Verificar el framebuffer | `cargo xtask screenshot [--release]` | `run_screenshot`, `check_screenshot` | Prepara la imagen, pide un `screendump` por el monitor Unix y valida consola monocroma con píxeles de texto en el PPM |
 | Generar el tarball de release | `cargo xtask dist [--out DIR] [--release] [--with-kbi]` | `dist::run`, `dist::populate`, `dist::compress` | `dist/kavrion-kernel-src-<pkgver>.tar.zst` (o `.gz`), `SHA256SUMS` y `README` |
 | Firmar un módulo KMA | `cargo xtask kma-sign <module.kmod> [--seed-hex HEX]` | `sign_kma_module` en `src/main.rs` | Actualiza `.kma.signature` (firma Ed25519 + `key_id`) e imprime `public`/`key_id`; validar con `cargo test -p kma --test fixture --offline` |
 | Ejecutar checks del workspace | `cargo xtask check`, `cargo xtask test`, `cargo xtask clippy` | `run_cargo` | Propagan el código de salida de `cargo` |
@@ -114,7 +114,7 @@ para el comando, pero `run` no tendrá userland que cargar.
   copian a `/tmp/kernel-ovmf-vars.fd` para no tocar el firmware del sistema.
   El mensaje de error menciona `OVMF_CODE`/`OVMF_VARS`, pero `find_ovmf` no lee
   esas variables; los smokes de `kernel-tests` sí las aceptan.
-- `screenshot` valida un PPM P6 de 8 bits y muestrea el centro de cuatro bandas
+- `screenshot` valida un PPM P6 de 8 bits monocromo con texto dibujado y sin píxeles de color
   (rojo, verde, azul y blanco) con tolerancia 8 por canal. No compara la imagen
   completa ni versiona el PPM.
 - Los smokes usan variables propias (`BUSYBOX`, `EXT4`, `PARTITION`, `DYN`,
